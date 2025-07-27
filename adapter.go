@@ -111,13 +111,25 @@ func NewAdapterWithTableName(dataSourceAlias, driverName, dataSourceName, tableN
 	return a, nil
 }
 
-var one sync.Once
+var (
+	one              sync.Once
+	registeredModels sync.Map
+)
 
 func (a *Adapter) registerModel() {
 	one.Do(func() {
-		orm.ResetModelCache()
-		orm.RegisterModel(&CasbinRule{tableName: a.tableName, tablePrefix: a.tablePrefix})
+		registeredModels = sync.Map{}
 	})
+
+	modelKey := a.tableName + ":" + a.tablePrefix
+
+	// Check if this specific model configuration is already registered
+	if _, exists := registeredModels.Load(modelKey); !exists {
+		// Register the model with current table name and prefix
+		orm.RegisterModel(&CasbinRule{tableName: a.tableName, tablePrefix: a.tablePrefix})
+		// Mark this configuration as registered
+		registeredModels.Store(modelKey, true)
+	}
 }
 
 func (a *Adapter) GetFullTableName() string {
